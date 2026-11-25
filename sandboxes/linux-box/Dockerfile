@@ -123,5 +123,11 @@ RUN systemctl mask apparmor.service
 # a lesson asks the student to find.
 RUN mkdir -p /var/log/journal && systemd-tmpfiles --create
 
+# Lessons attach loop devices, which live in the host kernel. Any graceful stop
+# (down, or a recreate after an image change) detaches this box's loops.
+COPY release-loops.sh /usr/local/sbin/release-loops
+COPY release-loops.service /etc/systemd/system/
+RUN systemctl enable release-loops.service
+
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]

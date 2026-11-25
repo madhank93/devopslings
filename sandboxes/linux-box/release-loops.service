@@ -1,0 +1,12 @@
+[Unit]
+Description=Release this box's loop devices on shutdown
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/sbin/release-loops
+
+[Install]
+WantedBy=multi-user.target
