@@ -259,12 +259,25 @@ func Unmet(ctx context.Context, l course.Lesson) []string {
 	return missing
 }
 
+// unmetMessage explains each unmet requirement. AppArmor is a host feature the
+// student can supply; any other requirement blocks the lesson outright.
+func unmetMessage(lesson string, missing []string) string {
+	lines := make([]string, len(missing))
+	for i, req := range missing {
+		if req == "apparmor" {
+			lines[i] = lesson + " needs a Docker host whose Linux kernel provides apparmor, and this one does not (macOS Docker VMs such as OrbStack and Docker Desktop lack AppArmor; a Linux machine or Ubuntu VM has it)"
+		} else {
+			lines[i] = fmt.Sprintf("%s is blocked on %s: see the reading", lesson, req)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // Start brings the sandbox up and runs the lesson's init task, leaving the
 // scenario broken and ready for the student.
 func (r *Runner) Start(ctx context.Context, l course.Lesson) (Result, error) {
 	if missing := Unmet(ctx, l); len(missing) > 0 {
-		return Result{}, fmt.Errorf("%s needs a Docker host whose Linux kernel provides %s, and this one does not (macOS Docker VMs such as OrbStack and Docker Desktop lack AppArmor; a Linux machine or Ubuntu VM has it)",
-			l.Name, strings.Join(missing, ", "))
+		return Result{}, errors.New(unmetMessage(l.Name, missing))
 	}
 	for _, stack := range l.Sandbox.Stacks() {
 		if res, err := r.Up(ctx, stack); err != nil || !res.OK {
