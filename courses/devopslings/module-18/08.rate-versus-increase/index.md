@@ -55,19 +55,21 @@ tasks:
       r=$(prom_query "$q")
       n=$(jq -r 'if .data.resultType == "scalar" then 1 else (.data.result | length) end' <<<"$r" 2>/dev/null || echo 0)
       got=$(jq -r 'if .data.resultType == "scalar" then .data.result[1] else (.data.result[0].value[1] // empty) end' <<<"$r" 2>/dev/null || true)
-      now=$(date +%s)
+      # The ledger is read over the same window the query was evaluated over.
+      now=$(jq -r 'if .data.resultType == "scalar" then .data.result[0] else (.data.result[0].value[0] // empty) end' <<<"$r" 2>/dev/null || true)
+      now=${now:-$(date +%s)}
       # The ledger counts from each worker's first scrape at the earliest: jobs
       # before Prometheus ever saw a worker are in no metric at all.
-      first=$(prom_query 'worker_jobs_processed_total[5m]' | jq -r '.data.result[]
+      first=$(curl -s --max-time 10 "$PROM/api/v1/query" --data-urlencode 'query=worker_jobs_processed_total[5m]' \
+          --data-urlencode "time=$now" | jq -r '.data.result[]
         | "\(.metric.instance | split(":")[0] | ltrimstr("worker-")) \(.values[0][0])"' 2>/dev/null || true)
       truth=0
       for w in a b; do
         f=$(awk -v w="$w" '$1 == w { print $2 }' <<<"$first")
-        cut=$(awk -v f="${f:-0}" -v t="$(( now - 300 ))" 'BEGIN { print (f > t ? f : t) }')
-        jobs=$(awk -v t="$cut" '$1 > t { n++ } END { print n + 0 }' "/obs/run/ledger-$w.log" 2>/dev/null || echo 0)
+        cut=$(awk -v f="${f:-0}" -v t="$now" 'BEGIN { t -= 300; printf "%.3f", (f > t ? f : t) }')
+        jobs=$(awk -v t="$cut" -v e="$now" '$1 > t && $1 <= e { n++ } END { print n + 0 }' "/obs/run/ledger-$w.log" 2>/dev/null || echo 0)
         truth=$(( truth + jobs ))
       done
-      started=$(jq -s 'min' /obs/run/worker-a.started /obs/run/worker-b.started 2>/dev/null || echo 0)
 
       if [ "$n" = 0 ]; then
         echo "not yet: the query returns no data."
