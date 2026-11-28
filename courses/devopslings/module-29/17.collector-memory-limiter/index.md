@@ -83,7 +83,7 @@ tasks:
       echo "scenario ready: the Collector (/obs/otel/collector.yaml, log /obs/logs/collector.log)"
       echo "runs in a container with 256MiB of memory. Run the nightly burst yourself: importer"
   verify_done:
-    timeout_seconds: 300
+    timeout_seconds: 360
     run: |
       . /usr/local/lib/obs.sh
       collector_settle || exit 1
@@ -203,32 +203,44 @@ tasks:
              "A limiter that refuses everything protects the Collector by delivering nothing.")
 
       # Once the burst is over, new spans have to be accepted and reach Tempo.
+      # Tempo answers success while it discards spans over its live-trace limit,
+      # and the burst leaves it over that limit for a while, so one span sent
+      # once can vanish from a working pipeline: send one every 10s instead.
       tid = "17" + os.urandom(15).hex()
-      body = ('{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"importer"}}]},'
-              '"scopeSpans":[{"spans":[{"traceId":"%s","spanId":"%s","name":"after the burst","kind":1,'
-              '"startTimeUnixNano":"%d","endTimeUnixNano":"%d"}]}]}]}'
-              % (tid, os.urandom(8).hex(), time.time_ns(), time.time_ns() + 1000000)).encode()
-      deadline = time.time() + 90
+      def span():
+          return ('{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"importer"}}]},'
+                  '"scopeSpans":[{"spans":[{"traceId":"%s","spanId":"%s","name":"after the burst","kind":1,'
+                  '"startTimeUnixNano":"%d","endTimeUnixNano":"%d"}]}]}]}'
+                  % (tid, os.urandom(8).hex(), time.time_ns(), time.time_ns() + 1000000)).encode()
+      window = 180
+      deadline, last, accepted = time.time() + window, 0.0, 0
       while True:
-          try:
-              urllib.request.urlopen(urllib.request.Request("http://collector:4318/v1/traces", data=body,
-                                     headers={"Content-Type": "application/json"}), timeout=10).read()
-              break
-          except OSError:
-              if time.time() > deadline:
-                  no("90s after the burst the Collector still refuses new spans. memory_limiter lets",
-                     "data in again once memory falls below its soft limit (limit minus spike);",
-                     "a soft limit below what the Collector needs at rest refuses for ever.")
-              time.sleep(2)
-      deadline = time.time() + 120
-      while True:
+          if time.time() - last >= 10:
+              last = time.time()
+              try:
+                  urllib.request.urlopen(urllib.request.Request("http://collector:4318/v1/traces", data=span(),
+                                         headers={"Content-Type": "application/json"}), timeout=10).read()
+                  accepted += 1
+              except OSError:
+                  pass
           try:
               urllib.request.urlopen(f"http://tempo:3200/api/traces/{tid}", timeout=10).read()
               break
           except OSError:
-              if time.time() > deadline:
-                  no("the Collector accepted a span after the burst and Tempo never got it.")
-              time.sleep(3)
+              pass
+          if time.time() > deadline:
+              if not accepted and selfmetric(r'otelcol_exporter_queue_size(?=\{[^}]*exporter="otlphttp/tempo")'):
+                  no(f"for {window}s after the burst the Collector refused every new span, and the",
+                     "burst is still sitting in the otlphttp/tempo exporter's queue: memory stays high",
+                     "because the exporter cannot deliver it. /obs/logs/collector.log shows why.")
+              if not accepted:
+                  no(f"for {window}s after the burst the Collector refused every new span. memory_limiter lets",
+                     "data in again once memory falls below its soft limit (limit minus spike);",
+                     "a soft limit below what the Collector needs at rest refuses for ever.")
+              no(f"after the burst the Collector accepted {accepted} new spans, one every 10s for {window}s,",
+                 "and none of them reached Tempo. /obs/logs/collector.log shows what its",
+                 "exporter did with them.")
+          time.sleep(3)
       print(f"PASS — memory_limiter refused {refused:g} of the burst's spans with backpressure,")
       print("stayed up through it, and passed new spans on to Tempo afterwards.")
       PY
