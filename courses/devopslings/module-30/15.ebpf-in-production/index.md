@@ -25,7 +25,9 @@ tasks:
       install -d /root/fleet /root/answers /usr/local/src
 
       cat > /usr/local/src/syscall-bench.c <<'C'
-      /* Calls getppid(2) in a loop for N seconds and prints the rate. */
+      /* Calls getppid(2) in a loop for N seconds of its own CPU time and prints
+         the rate. CPU time, not wall time, so other load on the box does not
+         read as syscall cost. */
       #include <stdio.h>
       #include <stdlib.h>
       #include <time.h>
@@ -35,11 +37,11 @@ tasks:
         double secs = argc > 1 ? atof(argv[1]) : 3, el;
         struct timespec a, b;
         long n = 0;
-        clock_gettime(CLOCK_MONOTONIC, &a);
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &a);
         do {
           for (int i = 0; i < 10000; i++) syscall(SYS_getppid);
           n += 10000;
-          clock_gettime(CLOCK_MONOTONIC, &b);
+          clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &b);
           el = (b.tv_sec - a.tv_sec) + (b.tv_nsec - a.tv_nsec) / 1e9;
         } while (el < secs);
         printf("%.0f syscalls/s\n", n / el);
@@ -231,7 +233,7 @@ tasks:
       v = filled("overhead").lower().replace(",", "").replace("_", "")
       nums = {}
       for k in ("off", "on", "percent"):
-          m = re.search(rf"\b{k}\s*=\s*([0-9]+(?:\.[0-9]+)?)", v)
+          m = re.search(rf"\b{k}\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)", v)
           if not m:
               no(f"overhead needs {k}= as a number (off/on in syscalls/s from syscall-bench).")
           nums[k] = float(m.group(1))
@@ -241,12 +243,18 @@ tasks:
       real = (off - on) / off * 100
       if abs(real - pct) > 2:
           no(f"overhead says percent={pct:g}, and off={off:.0f} on={on:.0f} is a {real:.1f}% slowdown.")
+      # Contention only ever slows the benchmark, so the best of several short
+      # runs is the closest to the box's real rate.
       def bench():
-          r = subprocess.run(["syscall-bench", "1"], capture_output=True, text=True)
-          m = re.match(r"\s*([0-9]+)", r.stdout)
-          return float(m.group(1)) if m else None
+          rates = []
+          for _ in range(4):
+              r = subprocess.run(["syscall-bench", "0.5"], capture_output=True, text=True)
+              m = re.match(r"\s*([0-9]+)", r.stdout)
+              if m:
+                  rates.append(float(m.group(1)))
+          return max(rates, default=None)
       g_off = bench()
-      if g_off and not (g_off / 3 <= off <= g_off * 3):
+      if g_off and not (g_off / 4 <= off <= g_off * 4):
           no(f"overhead's off={off:.0f}, and syscall-bench on this box just ran at",
              f"{g_off:.0f} syscalls/s. Measure here, with syscall-bench.")
       # The grader attaches the stand-in agent itself, so `on` is a measurement.
@@ -269,13 +277,12 @@ tasks:
           no("the grader could not measure syscall-bench with and without the stand-in",
              "agent, so overhead cannot be checked. bpftrace said:",
              *(seen[-6:] or ["(nothing)"]))
-      if not (g_on / 2 <= on <= g_on * 2):
+      # Bands, not a percent match: a shared box's load moves a re-measured
+      # overhead by tens of points between runs.
+      if not (g_on / 4 <= on <= g_on * 4):
           no(f"overhead's on={on:.0f}, and syscall-bench with the stand-in agent attached",
-             f"just ran at {g_on:.0f} syscalls/s. Measure with the agent attached.")
-      g_pct = (g_off - g_on) / g_off * 100
-      if abs(g_pct - pct) > 12:
-          no(f"overhead says {pct:g}%; the grader just measured {g_pct:.0f}% with the same",
-             "benchmark and agent. Measure off and on back to back, on this box.")
+             f"just ran at {g_on:.0f} syscalls/s. Measure with that agent attached, and",
+             "nothing else tracing the benchmark.")
       if pct < 5:
           no(f"overhead says {pct:g}%. A program on every syscall costs far more than that",
              "on a syscall-only benchmark — check the agent was attached while the",

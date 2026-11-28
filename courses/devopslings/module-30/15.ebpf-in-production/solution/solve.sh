@@ -6,7 +6,8 @@
 set -euo pipefail
 mountpoint -q /sys/kernel/tracing || mount -t tracefs tracefs /sys/kernel/tracing
 
-rate() { syscall-bench 3 | awk '{print $1}'; }
+# Best of three: load on the box only ever slows a run.
+rate() { for _ in 1 2 3; do syscall-bench 1; done | awk '$1 > m { m = $1 } END { print m }'; }
 off=$(rate)
 bpftrace -e 'tracepoint:raw_syscalls:sys_enter { @[comm] = count(); }' >/tmp/agent.out 2>&1 &
 agent=$!
