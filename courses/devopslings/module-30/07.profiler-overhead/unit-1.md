@@ -123,6 +123,10 @@ At 50 Hz, a minute of the service at full load is 3000 samples, and
 `risk_score` is in about nine tenths of them. 100 Hz passes too, closer to
 the line; 1000 Hz bought resolution nobody was reading.
 
+These numbers are from a fast CPU. A sample costs more on a slower one: if
+50 Hz measures 1.5% or more on yours, step down to 30 or 20 Hz and measure
+again. Around 10 Hz the check's 25-second window runs short of samples.
+
 ### Profiler overhead in practice
 
 - The cost per sample grows with stack depth and thread count. A service
