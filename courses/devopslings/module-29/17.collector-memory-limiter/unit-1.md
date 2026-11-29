@@ -37,8 +37,8 @@ refuses only if it is told to, with the **`memory_limiter`** processor:
 processors:
   memory_limiter:
     check_interval: 100ms
-    limit_percentage: 70          # hard limit, of the container's memory limit
-    spike_limit_percentage: 25    # soft limit = hard limit - spike
+    limit_percentage: 40          # hard limit, of the container's memory limit
+    spike_limit_percentage: 15    # soft limit = hard limit - spike
 ```
 
 Every `check_interval` it reads the Go heap. Above the **soft limit** it
@@ -56,9 +56,12 @@ Three things decide whether it works:
 - **It goes first.** Only the first processor can refuse to the sender.
   Anything ahead of it has already accepted the data, answered `200`, and
   spent the memory.
-- **The limits are below the container's.** `limit_percentage` reads the
-  container's cgroup limit; `limit_mib` is absolute and knows nothing of the
-  container.
+- **The limits are well below the container's.** `limit_percentage` reads
+  the container's cgroup limit; `limit_mib` is absolute and knows nothing of
+  the container. Both are measured against the Go heap, and the kernel counts
+  the whole process: garbage not yet returned to the OS, the exporter's send
+  buffers, the binary itself. Here that is 70MiB or more above the heap, so a
+  hard limit of 70% leaves the kernel nothing to spare; 40% does.
 - **The spike covers one check interval.** Between two checks, data keeps
   arriving. `spike_limit` is the room left for it.
 
@@ -108,8 +111,8 @@ The importer was told `200` for those spans.
 processors:
   memory_limiter:
     check_interval: 100ms
-    limit_percentage: 70
-    spike_limit_percentage: 25
+    limit_percentage: 40
+    spike_limit_percentage: 15
   batch:
     timeout: 1s
 
