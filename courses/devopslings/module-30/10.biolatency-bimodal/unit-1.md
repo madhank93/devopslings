@@ -56,8 +56,9 @@ the whole shape, not the top bucket. Then find whose I/O is in the slow part:
 - `second-mode` is the slow hump's range in the histogram init recorded, give or
   take a bucket — not the main hump, not the average
 - `cause` names the process and what it does that builds the slow mode
-- in a fresh 33-second histogram of the volume, under half a percent of I/Os
-  land in the slow range, while the compactor completes its snapshots on time
+- over a fresh 33 seconds, the volume never has 32 or more I/Os in flight at
+  once — the queue the slow mode waits in is gone — while the compactor
+  completes its snapshots on time
 - the compactor's snapshot size and interval are unchanged, neither program is
   edited, and the host-wide `vm.dirty_*` sysctls are untouched
 - the snapshot still lands on the ledger volume, and the volume is still the
@@ -94,7 +95,8 @@ The compactor writes 128 MB into the page cache, which costs the disk nothing,
 and then calls `fsync` once. At that moment the whole snapshot is sent to the
 device together, and every ledger write issued during the next hundred
 milliseconds queues behind it. The total bytes are not the problem. The amount
-outstanding at once is.
+outstanding at once is: `/sys/block/loop13/inflight` prints the reads and
+writes the device has in flight right now.
 
 </details>
 
