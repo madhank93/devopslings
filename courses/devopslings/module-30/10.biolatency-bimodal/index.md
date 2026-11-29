@@ -176,7 +176,7 @@ tasks:
       set -e
       mountpoint -q /sys/kernel/tracing || mount -t tracefs tracefs /sys/kernel/tracing
       ans=/root/answers/biolatency.md
-      read -r peak_lo peak_hi valley_lo slow_from < /var/lib/devopslings/bio.truth
+      read -r peak_lo peak_hi valley_lo _ < /var/lib/devopslings/bio.truth
 
       if [ ! -s "$ans" ]; then
         echo "not yet: $ans is missing or empty."
@@ -288,36 +288,41 @@ tasks:
         exit 1
       fi
 
-      # ---- a fresh histogram -------------------------------------------------
+      # ---- the burst, as queue depth -----------------------------------------
+      # The slow mode is the compactor's requests queued behind each other. How
+      # long they wait moves with the host disk's speed; how many are outstanding
+      # at once does not, so the depth is what separates a burst from noise.
       before=$(wc -l < /var/log/metrics-compactor.log 2>/dev/null || echo 0)
-      out=$(mktemp)
-      timeout -s INT 33 biolatency -d "$dev" > "$out" 2>&1 || true
+      w0=$(awk '{print $5}' "/sys/block/$dev/stat")
+      depth=$(python3 - "/sys/block/$dev/inflight" <<'PY'
+      import sys, time
+      end, top = time.time() + 33, 0
+      while time.time() < end:
+          with open(sys.argv[1]) as f:
+              top = max(top, sum(map(int, f.read().split())))
+          time.sleep(0.002)
+      print(top)
+      PY
+      )
+      writes=$(( $(awk '{print $5}' "/sys/block/$dev/stat") - w0 ))
       after=$(wc -l < /var/log/metrics-compactor.log 2>/dev/null || echo 0)
       if [ $((after - before)) -lt 2 ]; then
         echo "not yet: metrics-compactor finished $((after - before)) snapshot(s) in 33 s; it"
         echo "         used to finish two. It must keep up with its interval."
-        rm -f "$out"
         exit 1
       fi
-      read -r total slow < <(python3 - "$out" "$slow_from" <<'PY'
-      import re, sys
-      rows = [tuple(map(int, m.groups())) for m in
-              (re.match(r"\s*(\d+)\s*->\s*(\d+)\s*:\s*(\d+)", l) for l in open(sys.argv[1])) if m]
-      print(sum(c for _, _, c in rows), sum(c for lo, _, c in rows if lo >= int(sys.argv[2])))
-      PY
-      )
-      rm -f "$out"
-      if [ "${total:-0}" -lt 500 ]; then
-        echo "not yet: biolatency saw only ${total:-0} I/Os on $dev in 33 s; the ledger"
+      if [ "$writes" -lt 500 ]; then
+        echo "not yet: $dev completed only $writes writes in 33 s; the ledger"
         echo "         writes 50 a second."
         exit 1
       fi
-      if [ $((slow * 200)) -gt "$total" ]; then
-        echo "not yet: $slow of $total I/Os on $dev still took $((slow_from / 1000)) ms or more."
-        echo "         The second mode is still there: something still puts a large burst"
-        echo "         in the device's queue at once. biosnoop shows whose."
+      if [ "$depth" -ge 32 ]; then
+        echo "not yet: $dev had $depth I/Os in flight at once. The second mode is still"
+        echo "         there: something still puts a large burst in the device's queue at"
+        echo "         once, and the last request in waits for all the others. biosnoop"
+        echo "         shows whose."
         exit 1
       fi
 
-      echo "PASS — the slow mode is gone ($slow of $total I/Os at $((slow_from / 1000)) ms or more),"
-      echo "       and metrics-compactor still writes 128 MB durably every 15 s."
+      echo "PASS — at most $depth I/Os were in flight on $dev at once, so nothing queues"
+      echo "       behind a burst, and metrics-compactor still writes 128 MB durably every 15 s."
