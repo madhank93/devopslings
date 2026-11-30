@@ -47,7 +47,7 @@ You cannot memorise the answer, but you can memorise the order of the questions.
 The grader restarts ingest and re-applies the sysctl configuration first, so
 anything you did only to the live process or the running kernel is undone.
 Then it watches 12 seconds of records. At least 60 must be logged, and no more
-than 1% may fail. It also checks that:
+than 10% may fail. It also checks that:
 
 - **the program and its config are unchanged.** That includes the 100 ms
   deadline, because a longer deadline only hides the failures from the report.
