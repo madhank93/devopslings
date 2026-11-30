@@ -98,6 +98,7 @@ tasks:
       bp99=$(jq -r '.booking_p99_ms // empty' <<<"$b" 2>/dev/null || true)
       berrs=$(jq -r '.booking_errors // 0' <<<"$b" 2>/dev/null || echo 0)
       rate=$(jq -r '.bookings_per_s // empty' <<<"$r" 2>/dev/null || true)
+      p50=$(jq -r '.booking_p50_ms // empty' <<<"$r" 2>/dev/null || true)
       p99=$(jq -r '.booking_p99_ms // empty' <<<"$r" 2>/dev/null || true)
       errs=$(jq -r '.booking_errors // empty' <<<"$r" 2>/dev/null || true)
       if [ -z "$brate" ] || [ -z "$bp99" ]; then
@@ -109,21 +110,23 @@ tasks:
         echo "not yet: the on-sale did not run: $r"
         exit 1
       fi
-      echo "this check ran the on-sale at pool_size=$running: $rate bookings/s, p99 ${p99}ms, $errs over the 500ms deadline"
+      echo "this check ran the on-sale at pool_size=$running: $rate bookings/s, p50 ${p50}ms, p99 ${p99}ms, $errs over the 500ms deadline"
       echo "(just before it, the original pool of 80: $brate bookings/s, p99 ${bp99}ms, $berrs over)"
-      # One late booking in a hundred is noise from the machine; more is the pool.
-      # A machine too slow for the deadline at any size is held to a quarter of
-      # the original pool's late bookings, measured just before.
-      if [ "$(( errs * 100 ))" -gt "$(( rate * 15 + errs ))" ] && [ "$(( errs * 4 ))" -gt "$berrs" ]; then
+      # Throughput counts late bookings too: they ran, the app had stopped waiting.
+      n=$(( rate * 15 + errs )); bn=$(( brate * 15 + berrs ))
+      if [ "$(( n * 100 ))" -lt "$(( bn * 80 ))" ]; then
+        echo "not yet: $(( n / 15 )) bookings a second ran, fewer than the original pool's $(( bn / 15 ))."
+        echo "With $running server connections, CPU sits idle while bookings wait in pgbouncer for a"
+        echo "connection to come free (cl_waiting in SHOW POOLS). Too small a pool is a queue of its own."
+        exit 1
+      fi
+      # 80 connections in a closed loop wait 80/throughput on average at any pool
+      # size, so on a slow machine every booking nears the deadline. Late bookings
+      # are the pool's only when they are a tail: p99 over 2.5x the median.
+      if [ "$(( errs * 100 ))" -gt "$n" ] && [ "$(( p99 * 2 ))" -gt "$(( p50 * 5 ))" ]; then
         echo "not yet: $errs bookings took longer than the app's 500ms deadline, and those customers saw an"
         echo "error. With $running server connections, that many backends share the CPU, and a booking"
         echo "holding a show's row lock is descheduled while every booking behind it waits."
-        exit 1
-      fi
-      if [ "$rate" -lt "$(awk -v b="$brate" 'BEGIN { printf "%d", 0.85 * b }')" ]; then
-        echo "not yet: $rate bookings a second is fewer than the original pool sold, with no booking late."
-        echo "With $running server connections, CPU sits idle while bookings wait in pgbouncer for a"
-        echo "connection to come free (cl_waiting in SHOW POOLS). Too small a pool is a queue of its own."
         exit 1
       fi
       if [ "$p99" -gt "$(( bp99 / 2 ))" ]; then
