@@ -28,8 +28,9 @@ if [ "$n" = 0 ]; then
   printf '%s\n' "$out" | tail -3 >&2
   exit 0
 fi
+p50=$(sed -n "$(( (n + 1) / 2 ))p" "$log/book")
 p99=$(sed -n "$(( (n * 99 + 99) / 100 ))p" "$log/book")
 late=$(awk '$1 > 500000' "$log/book" | wc -l)
-printf '{"pool_size": %s, "bookings_per_s": %d, "booking_p99_ms": %d, "booking_errors": %d, "max_ms": %d}\n' \
-  "${pool:-null}" $(( (n - late) / SECS )) $(( p99 / 1000 )) "$late" $(( $(tail -1 "$log/book") / 1000 ))
+printf '{"pool_size": %s, "bookings_per_s": %d, "booking_p50_ms": %d, "booking_p99_ms": %d, "booking_errors": %d, "max_ms": %d}\n' \
+  "${pool:-null}" $(( (n - late) / SECS )) $(( p50 / 1000 )) $(( p99 / 1000 )) "$late" $(( $(tail -1 "$log/book") / 1000 ))
 SH
