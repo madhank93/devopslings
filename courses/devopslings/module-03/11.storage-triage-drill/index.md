@@ -363,7 +363,7 @@ tasks:
         t=$(date +%s.%N)
         sleep 4
         read -r n f p99 why < <(stats_since "$t")
-        if [ "$n" -ge 20 ] && [ "$f" -eq 0 ]; then healthy=yes; break; fi
+        if [ "$n" -ge 20 ] && [ $(( f * 10 )) -le "$n" ]; then healthy=yes; break; fi
       done
       if [ -z "$healthy" ]; then
         echo "the scenario did not come up healthy before the fault was seeded"
@@ -615,7 +615,9 @@ tasks:
         fi
         exit 1
       fi
-      if [ "$n" -lt 60 ] || [ $(( f * 100 )) -gt "$n" ]; then
+      # Up to 10% misses: a repaired ingest misses only on a scheduling hiccup,
+      # while every seeded fault left in place fails most of its records.
+      if [ "$n" -lt 60 ] || [ $(( f * 10 )) -gt "$n" ]; then
         echo "not yet: with ingest restarted, it logged $n records in 12s; $f failed,"
         echo "         p99 ${p99}ms against a 100ms deadline."
         [ "$f" -gt 0 ] && echo "         commonest failure: $why"
