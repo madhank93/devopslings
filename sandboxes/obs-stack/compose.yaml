@@ -340,6 +340,10 @@ services:
   tempo:
     image: grafana/tempo:2.8.1
     command: ["-config.file=/obs/stack/tempo.yaml"]
+    # Query garbage otherwise runs the heap to 2x its live size and into the OOM
+    # killer; a restart empties the tmpfs and with it every trace.
+    environment:
+      GOMEMLIMIT: 768MiB
     volumes:
       - obs:/obs:ro
     # tmpfs pages count toward mem_limit; the tmpfs size caps them, and
