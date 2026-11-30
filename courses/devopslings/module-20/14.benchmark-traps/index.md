@@ -93,15 +93,22 @@ tasks:
         exit 1
       fi
 
-      # Doubled cost means slower passes, which a burst can cover whole: the
-      # faster of two runs each.
-      slowref=$(CATALOG_SLOW=1 bash "$lesson/files/run.sh" "$lesson/solution/bench.py" 2 | num | sort -n | tail -1)
-      slow=$(CATALOG_SLOW=1 bash "$lesson/files/run.sh" answers/bench.py 2 | num | sort -n | tail -1)
-      if [ -z "$slow" ] || [ -z "$slowref" ] || [ "$(pct "$slow" "$slowref")" -gt 135 ] || [ "$(pct "$slow" "$slowref")" -lt 80 ]; then
+      # Doubled cost has to show in the answer's own number. Normal and slowed
+      # runs alternate so drift in the runner's speed lands on both alike.
+      fast=""; slow=""
+      for _ in 1 2 3; do
+        fast+="$(bash "$lesson/files/run.sh" answers/bench.py 1 | num | tail -1)"$'\n'
+        slow+="$(CATALOG_SLOW=1 bash "$lesson/files/run.sh" answers/bench.py 1 | num | tail -1)"$'\n'
+      done
+      fast=$(sort -n <<<"$fast" | tail -1); slow=$(sort -n <<<"$slow" | tail -1)
+      # The slowed code runs at about half speed, and a benchmark that ignores it
+      # stays at 100%. Single runs can still land fast or slow, so the gate sits between.
+      if [ -z "$slow" ] || [ -z "$fast" ] || [ "$(pct "$slow" "$fast")" -gt 85 ]; then
         echo "not yet: the check made each price cost twice as much, and answers/bench.py reported ${slow:-nothing}"
-        echo "(the reference measured ${slowref:-nothing}). A benchmark has to measure the code it runs."
+        echo "against ${fast:-nothing} at the normal cost; the code itself gets about half as fast."
+        echo "A benchmark has to measure the code it runs."
         exit 1
       fi
       echo "PASS — five runs within $(( $(pct "$max" "$min") - 100 ))% of each other, median $med against the reference $ref,"
-      echo "and it noticed when the code got slower ($slow against $slowref)."
+      echo "and it noticed when the code got slower ($slow against $fast)."
 ---
