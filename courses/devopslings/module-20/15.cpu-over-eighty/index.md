@@ -89,29 +89,51 @@ tasks:
       }
       paged() { sink_all | jq -r '[.[] | select(.path == "/pager" and .payload.status == "firing") | .payload.alerts[]
         | select(.status == "firing") | .labels.alertname] | unique | join(", ")' 2>/dev/null || true; }
-      # Wait out the last round: nothing firing, and no failed request left in
-      # the one-minute windows an alert might read.
-      settle() {
+      active() { prom_query 'ALERTS' | jq -r '[.data.result[].metric | "\(.alertname) (\(.alertstate))"]
+        | unique | join(", ")' 2>/dev/null || true; }
+      # quiet [clean] — no alert firing or pending; with "clean", also no failed
+      # request left in the one-minute windows an alert might read.
+      quiet() {
         local fails
-        for _ in $(seq 1 150); do
-          fails=$(prom_val 'sum(increase(shop_http_requests_total{code="500"}[90s]))')
-          [ -z "$(firing)" ] && awk -v f="${fails:-0}" 'BEGIN { exit !(f < 0.5) }' && break
+        [ -z "$(active)" ] || return 1
+        [ -n "${1:-}" ] || return 0
+        fails=$(prom_val 'sum(increase(shop_http_requests_total{code="500"}[90s]))')
+        awk -v f="${fails:-0}" 'BEGIN { exit !(f < 0.5) }'
+      }
+      # settle [clean] — wait out the last round, so the next round's page is a
+      # new one. Quiet must hold across a rule evaluation: just-reloaded rules
+      # have not run yet. Deadlines are wall-clock: under load each query is
+      # slow, and the whole check has to fit its 900s.
+      settle() {
+        local end=$((SECONDS + 150))
+        until quiet "$@" && sleep 8 && quiet "$@"; do
+          [ "$SECONDS" -lt "$end" ] || { sink_reset; return 1; }
           sleep 1
         done
-        sleep 8
         sink_reset
+      }
+      # settle_after WHAT — settle, or fail: an alert still up long after WHAT
+      # ended would swallow the next round's page.
+      settle_after() {
+        settle && return 0
+        echo "not yet: $(active) was still up 150 seconds after $1 ended. Customers now see: $(seen)."
+        echo "An alert that outlasts the trouble by that much reads too long a window or holds on with"
+        echo "keep_firing_for: it is one long page, and it stays silent when the next failure starts."
+        exit 1
       }
       # wait_page SECONDS — succeed as soon as something pages.
       wait_page() {
-        for _ in $(seq 1 "$1"); do
+        local end=$((SECONDS + $1))
+        while [ "$SECONDS" -lt "$end" ]; do
           [ -n "$(paged)" ] && return 0
           sleep 1
         done
         return 1
       }
 
-      # Nothing is wrong yet: nothing may be firing.
-      settle
+      # Nothing is wrong yet: nothing may be firing. A previous run's last round,
+      # or one from before the rules changed, may still be clearing.
+      settle clean || true
       already=$(firing)
       if [ -n "$already" ]; then
         echo "not yet: with nothing broken ($(seen)), these alerts are firing: $already."
@@ -134,12 +156,12 @@ tasks:
       echo "rebuild: a core busy for 100s, no page ($(seen))"
 
       # Round 2: a migration holds db's lock. /cart and /orders fail, CPU idles.
-      settle
+      settle_after "the rebuild"
       touch /obs/run/db.fault
-      if ! wait_page 150; then
+      if ! wait_page 120; then
         s=$(seen); f=$(firing); pd=$(still_pending || true)
         rm -f /obs/run/db.fault
-        echo "not yet: db was locked for 150 seconds and nothing paged. Customers saw: $s."
+        echo "not yet: db was locked for 120 seconds and nothing paged. Customers saw: $s."
         [ -n "$pd" ] && { echo "$pd"; exit 1; }
         echo "Firing in Prometheus: ${f:-nothing}. shop's CPU was near idle: the outage did no work."
         echo "The alert has to watch what customers get."
@@ -149,12 +171,12 @@ tasks:
       rm -f /obs/run/db.fault
 
       # Round 3: shop's own bug fails 30% of requests, fast. db is healthy.
-      settle
+      settle_after "db's lock"
       echo 0.3 > /obs/run/shop.fault
-      if ! wait_page 150; then
+      if ! wait_page 120; then
         s=$(seen); f=$(firing); pd=$(still_pending || true)
         rm -f /obs/run/shop.fault
-        echo "not yet: shop failed requests for 150 seconds with db healthy, and nothing paged."
+        echo "not yet: shop failed requests for 120 seconds with db healthy, and nothing paged."
         echo "Customers saw: $s."
         [ -n "$pd" ] && { echo "$pd"; exit 1; }
         echo "Firing: ${f:-nothing}. These failures come back fast, so an alert on latency, or on one"
@@ -163,7 +185,6 @@ tasks:
       fi
       echo "shop bug: paged ($(paged))"
       rm -f /obs/run/shop.fault
-      settle
 
       echo
       echo "PASS — quiet through a core's worth of rebuild, and paged both when db broke the cart"
