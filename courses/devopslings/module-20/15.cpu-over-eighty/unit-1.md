@@ -64,15 +64,17 @@ silences behind.
 
 ## What you're being graded on
 
-The check first waits for a quiet minute, and nothing may be firing. Then it
-runs three rounds, waiting for a page in each:
+The check first waits until no alert is firing or pending and no failed request
+is left in the last minute and a half. Then it runs three rounds, waiting for a
+page in each:
 
 1. The rebuild burns a core for 100 seconds. Nothing may page.
-2. `db` is locked. Something must page within 150 seconds.
+2. `db` is locked. Something must page within 120 seconds.
 3. Shop fails 30% of its requests on its own, with `db` healthy. Something must
-   page within 150 seconds.
+   page within 120 seconds.
 
-It takes about seven minutes.
+Between rounds every alert has to clear again, within 150 seconds of the
+trouble ending. It takes about five minutes.
 
 <details>
 <summary>Hint 1 — the shape of the expression</summary>
