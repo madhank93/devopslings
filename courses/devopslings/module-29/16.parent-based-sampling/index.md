@@ -168,7 +168,22 @@ tasks:
           no(f"Tempo holds {len(chk)} checkout traces from the last {until - since}s; checkout traces",
              "about one order in five, so there should be a dozen or more. Is it running? The end of",
              "/obs/logs/checkout.log:", *["  " + l.rstrip()[:200] for l in tail("/obs/logs/checkout.log")])
+      def rooted(tid):
+          try:
+              t = get(f"{TEMPO}/api/traces/{tid}")
+          except OSError:
+              return False
+          return any(a.get("key") == "service.name" and a.get("value", {}).get("stringValue") == "checkout"
+                     for b in t.get("batches", []) for a in b.get("resource", {}).get("attributes", []))
+
       orphans = [t for t in led if t.get("rootServiceName") != "checkout"]
+      # checkout's root span ends, and is exported, after ledger's: re-read before blaming ledger.
+      deadline = time.time() + 15
+      while orphans:
+          orphans = [t for t in orphans if not rooted(t["traceID"])]
+          if not orphans or time.time() > deadline:
+              break
+          time.sleep(2)
       if orphans:
           no(f"{len(orphans)} of the {len(led)} traces with a ledger span in them have no checkout span",
              f"above it (rootServiceName {orphans[0].get('rootServiceName')!r}). ledger kept spans of",
