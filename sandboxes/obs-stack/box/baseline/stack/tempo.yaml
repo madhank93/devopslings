@@ -18,6 +18,17 @@ ingester:
   trace_idle_period: 2s
   max_block_duration: 1m
 
+querier:
+  # A trace-by-ID lookup on a cut block costs ~50MB (1MB read buffer per parquet
+  # column). The default 20 in flight OOMs the 1g container when a script
+  # fetches thousands of traces in parallel; 4 keeps it under the limit.
+  max_concurrent_queries: 4
+
+compactor:
+  compaction:
+    # Blocks live on a tmpfs inside the memory limit; drop them before they fill it.
+    block_retention: 6h
+
 storage:
   trace:
     backend: local

@@ -20,7 +20,7 @@ bash <lesson>/files/load.sh
 ```
 
 ```
-{"pool_size": 80, "bookings_per_s": 571, "booking_p99_ms": 1097, "booking_errors": 493, "max_ms": 3086}
+{"pool_size": 80, "bookings_per_s": 571, "booking_p50_ms": 74, "booking_p99_ms": 1097, "booking_errors": 493, "max_ms": 3086}
 ```
 
 (Your numbers will differ; the shape will not.) About one booking in twenty
@@ -87,10 +87,12 @@ The check reads your table and the running pool, which must be one of the
 sizes you measured and must match the file. Then it runs the on-sale twice,
 15 seconds each, back to back: once through `boxoffice_before`, a second
 pgbouncer entry the init left at the original pool of 80, and once through
-yours. Yours must sell at least 85% as many seats a second as the original,
-with at most one booking in a hundred past the 500ms deadline (or, on a machine
-too slow for any pool to meet it, a quarter of the original's late bookings),
-and a booking p99 at most half the original's.
+yours. Yours must run at least 80% as many bookings a second as the original,
+late ones included, with a booking p99 at most half the original's, and at most
+one booking in a hundred past the 500ms deadline. On a machine too slow for 80
+app connections to beat the deadline at any pool size, every booking is slow
+rather than a few very slow; there, late bookings count against you only while
+your p99 is more than two and a half times your p50.
 
 <details>
 <summary>Hint 1 — reading the table</summary>

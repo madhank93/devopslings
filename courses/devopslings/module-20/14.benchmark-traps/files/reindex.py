@@ -5,7 +5,8 @@ import os
 import random
 import time
 
-os.sched_setaffinity(0, {1})
+# Core 1: the second CPU the container may use, as in run.sh.
+os.sched_setaffinity(0, {sorted(os.sched_getaffinity(0))[1]})
 seed, start = random.randrange(1 << 30), time.monotonic() + 0.2
 for _ in range(2):
     if os.fork() == 0:
