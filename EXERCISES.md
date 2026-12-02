@@ -2001,8 +2001,7 @@ failures transfer to any provider.
   service, asserts on status and body content, and alerts on both a wrong body
   (a 200 serving the error page) and a certificate inside its expiry window.
   The grader breaks each in turn and expects exactly one alert per break.
-  *Source:* own. Needs a `blackbox_exporter` service, which `obs-stack` does not
-  have today.
+  *Source:* own. Uses `obs-stack`'s `blackbox_exporter` service.
 
 - **pushgateway-ghosts** *(core · shipped)* — the nightly batch job has been failing for
   three days and its "last success" metric still looks fine.
@@ -2011,8 +2010,7 @@ failures transfer to any provider.
   *Check:* the alert is on `time() - push_time_seconds` against the job's
   schedule, fires when the job stops pushing, and stays quiet across one normal
   run.
-  *Source:* own. Needs a `pushgateway` service, which `obs-stack` does not have
-  today.
+  *Source:* own. Uses `obs-stack`'s `pushgateway` service.
 
 - **remote-write-and-ha-pairs** *(core · shipped)* — two Prometheus replicas scrape the
   same targets for HA, and long-term storage reports every request twice.
@@ -2020,8 +2018,7 @@ failures transfer to any provider.
   *Check:* replicas carry `cluster` and `__replica__` external labels, Mimir's HA
   tracker accepts one replica's samples per cluster, and a counter summed in long-term storage matches one
   replica's own value — including after one replica is stopped mid-run.
-  *Source:* own. Needs a second Prometheus and a Mimir service,
-  neither of which `obs-stack` has today.
+  *Source:* own. Uses `obs-stack`'s second Prometheus and Mimir services.
 
 - **delta-versus-cumulative** *(deep · shipped)* — an OTel SDK service's request counter
   graphs as a sawtooth in Prometheus, and `rate()` reports nonsense.
@@ -3103,16 +3100,16 @@ so every tool named here is a libbpf-tools CO-RE binary or a bpftrace `.bt` scri
 | Stack | State | Serves |
 |---|---|---|
 | `linux-box` | built | 01, 02, 15 |
-| `linux-box` (privileged profile) | **to build** | 03, 07, 30 — loop devices, `SYS_ADMIN`, AppArmor, auditd; for 30: libbpf-tools, `linux-perf`, `strace`, `ltrace`, `gdb`, `py-spy` |
+| `linux-box` (privileged profile) | built | 03, 07, 30 — loop devices, `SYS_ADMIN`, AppArmor, auditd; for 30: libbpf-tools, `linux-perf`, `strace`, `ltrace`, `gdb`, `py-spy` |
 | `none` (scratch) | built | 08, 09 |
 | `ci-stack` | built | 11, 12, 16, 25, 26 |
 | `chaos-stack` | built | 20, 21 |
-| `netlab` | **to build** | 04, 05 — two hosts, a resolver, an MTA, controllable nftables, a second network |
+| `netlab` | built | 04, 05 — two hosts, a resolver, an MTA, controllable nftables, a second network |
 | `web-stack` | built | 06 — nginx, Caddy, two upstreams, a cache |
 | `db-stack` | built | 10 — Postgres primary/replica, pgbouncer, Redis, a seeded 10M-row table, an LSM sidecar |
-| `iac-stack` | **to build** | 13, 14, 17 — MinIO, floci, docker provider target |
+| `iac-stack` | built | 13, 14, 17 — MinIO, floci, docker provider target |
 | `obs-stack` | built | 18, 19, 20, 24, 25, 26, 29, 30 — Prometheus, Grafana, Loki, Tempo, OTel, Vector, OpenSearch, Pyroscope, a second gateway Collector, `blackbox_exporter`, `pushgateway`, Mimir (18's `remote-write-and-ha-pairs` only) |
-| `ha-stack` | **to build** | 22, 23, 24 — HAProxy, keepalived, Postgres primary/replica, etcd |
+| `ha-stack` | built | 22, 23, 24 — HAProxy, keepalived, Postgres primary/replica, etcd |
 
 `db-stack` and `ha-stack` both run Postgres. They stay separate: `db-stack` is
 about operating one database, `ha-stack` is about surviving the loss of one, and
