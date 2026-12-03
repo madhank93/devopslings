@@ -102,7 +102,7 @@ that transfers.
 
 ## What it covers
 
-Thirty modules from Linux triage to platform engineering.
+Modules from Linux triage to platform engineering (counts below).
 See [CURRICULUM.md](CURRICULUM.md) for the map and [EXERCISES.md](EXERCISES.md)
 for every exercise — what breaks, which obvious fix is wrong, and what the check
 measures.

@@ -16,8 +16,8 @@ node     = "22"
 # Modules 08-10. OpenTofu rather than Terraform: Terraform moved to BUSL-1.1 in
 # 2023 and is no longer open source. OpenTofu is the Linux Foundation MPL-2.0
 # fork and is drop-in compatible for everything these lessons teach.
-opentofu = "latest"
-pulumi   = "latest"
+opentofu = "1.13.11"
+pulumi   = "3.278.0"
 
 # ansible is a Python package, so mise installs it through its pipx backend —
 # which shells out to a `pipx` that a stock macOS does not have. The failure is
@@ -27,12 +27,12 @@ pulumi   = "latest"
 #
 # pipx has to exist before ansible resolves, so a machine with neither needs two
 # passes. `mise run setup` does both for you.
-pipx     = "latest"
-ansible  = "latest"
+pipx     = "1.19.2"
+ansible  = "15.1.0"
 
 # Module 14 and 15. k6's `thresholds` exit non-zero on breach, which is what
 # lets a load test be a lesson's check with no wrapper around it.
-k6       = "latest"
+k6       = "2.4.0"
 
 yq       = "4"
 d2       = "0.7"   # diagram source -> ASCII (TUI) + SVG (site)
