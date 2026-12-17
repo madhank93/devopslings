@@ -41,13 +41,13 @@ the failure honestly — the entry says what it would take · everything else is
 specified and unbuilt.
 
 <!-- counts -->
-**359 exercises** across 28 modules, drills included, capstone stages not: 358 shipped, 1 blocked, 0 specified.
+**358 exercises** across 28 modules, drills included, capstone stages not: 358 shipped, 0 blocked, 0 specified.
 
-By tier: 33 intro · 201 core · 89 deep · 36 architect.
+By tier: 33 intro · 200 core · 89 deep · 36 architect.
 
-Complete modules: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 29.
+Complete modules: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 29, 30.
 
-Shipped per module: 01 19/19 · 02 10/10 · 03 11/11 · 04 20/20 · 05 15/15 · 06 12/12 · 07 13/13 · 08 9/9 · 09 13/13 · 10 18/18 · 11 9/9 · 12 12/12 · 13 10/10 · 14 6/6 · 15 6/6 · 16 7/7 · 17 10/10 · 18 15/15 · 19 13/13 · 20 15/15 · 21 14/14 · 22 12/12 · 23 10/10 · 24 13/13 · 25 7/7 · 26 9/9 · 29 27/27 · 30 23/24.
+Shipped per module: 01 19/19 · 02 10/10 · 03 11/11 · 04 20/20 · 05 15/15 · 06 12/12 · 07 13/13 · 08 9/9 · 09 13/13 · 10 18/18 · 11 9/9 · 12 12/12 · 13 10/10 · 14 6/6 · 15 6/6 · 16 7/7 · 17 10/10 · 18 15/15 · 19 13/13 · 20 15/15 · 21 14/14 · 22 12/12 · 23 10/10 · 24 13/13 · 25 7/7 · 26 9/9 · 29 27/27 · 30 23/23.
 <!-- /counts -->
 
 Every module opens at the tier its prerequisites allow. Modules 01–23, 25, 29 and 30
@@ -2624,6 +2624,10 @@ Not exercises. Pointers to [kubelings](https://github.com/madhank93/kubelings),
 [golings](https://github.com/madhank93/golings) and
 [learn-cks](https://github.com/madhank93/learn-cks).
 
+Hubble flow debugging (a NetworkPolicy that reads right while Cilium drops the
+flow) needs Cilium on Kubernetes, so it is on kubelings' backlog rather than in
+module 30.
+
 ---
 
 ## 29 — Tracing & APM
@@ -3084,14 +3088,6 @@ so every tool named here is a libbpf-tools CO-RE binary or a bpftrace `.bt` scri
   `ledger-legacy`'s PID namespace. Beyla 2.5 failed the arm64 verifier
   (`beyla_handle_buf_with_args: invalid read from stack`); 3.44 and OBI v1.0.0
   load on arm64 and trace both Go and Python services.
-
-- **hubble-flows** *(core · blocked)* — a pod's requests fail and the network
-  policy looks right; Hubble shows the dropped flow and the verdict.
-  *Check:* the dropped flow is named from Hubble with its policy verdict, and
-  the policy fix lets it through without opening the namespace.
-  *Source:* own.
-  *Blocked:* needs a Cilium-on-Kubernetes sandbox, which nothing here provides.
-  Belongs in kubelings; see module 28.
 
 ---
 

@@ -25,13 +25,13 @@ than at exercise one.
 | **architect** | A written decision or design, graded against a rubric. |
 
 <!-- counts -->
-**359 exercises** across 28 modules, drills included, capstone stages not: 358 shipped, 1 blocked, 0 specified.
+**358 exercises** across 28 modules, drills included, capstone stages not: 358 shipped, 0 blocked, 0 specified.
 
-By tier: 33 intro · 201 core · 89 deep · 36 architect.
+By tier: 33 intro · 200 core · 89 deep · 36 architect.
 
-Complete modules: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 29.
+Complete modules: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 29, 30.
 
-Shipped per module: 01 19/19 · 02 10/10 · 03 11/11 · 04 20/20 · 05 15/15 · 06 12/12 · 07 13/13 · 08 9/9 · 09 13/13 · 10 18/18 · 11 9/9 · 12 12/12 · 13 10/10 · 14 6/6 · 15 6/6 · 16 7/7 · 17 10/10 · 18 15/15 · 19 13/13 · 20 15/15 · 21 14/14 · 22 12/12 · 23 10/10 · 24 13/13 · 25 7/7 · 26 9/9 · 29 27/27 · 30 23/24.
+Shipped per module: 01 19/19 · 02 10/10 · 03 11/11 · 04 20/20 · 05 15/15 · 06 12/12 · 07 13/13 · 08 9/9 · 09 13/13 · 10 18/18 · 11 9/9 · 12 12/12 · 13 10/10 · 14 6/6 · 15 6/6 · 16 7/7 · 17 10/10 · 18 15/15 · 19 13/13 · 20 15/15 · 21 14/14 · 22 12/12 · 23 10/10 · 24 13/13 · 25 7/7 · 26 9/9 · 29 27/27 · 30 23/23.
 <!-- /counts -->
 
 Modules 01–23, 25, 29 and 30 each open with an `intro` exercise. Modules 24, 26 and 27
@@ -959,10 +959,10 @@ graph · what the profiler itself costs · bpftrace one-liners · `execsnoop` fo
 the fork storm `top` never shows · `opensnoop` and the config file read from the
 wrong path · a **bimodal `biolatency`** an average hides · **`runqlat`** and the
 saturation no CPU graph shows · TCP retransmits per connection · a uprobe on one
-function · Beyla auto-instrumentation *(blocked: its eBPF programs fail the arm64 verifier)* · detecting a
-reverse shell from syscalls · an eBPF adoption policy · Hubble flows *(blocked:
-needs Cilium)* · `strace` on the process that exits silently · slow startup that
-is really DNS timeouts · **`py-spy dump` on the hang** · a core-dump post-mortem
+function · Beyla auto-instrumentation · detecting a reverse shell from
+syscalls · an eBPF adoption policy · `strace` on the process that exits
+silently · slow startup that is really DNS timeouts · **`py-spy dump` on
+the hang** · a core-dump post-mortem
 in `gdb` · `perf` for time spent in `sys` · debugging a distroless container
 with no shell · and a process stuck in **D state**, read from `wchan`.
 
