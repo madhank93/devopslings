@@ -1,11 +1,11 @@
 [Unit]
-Description=Release this box's loop devices on shutdown
+Description=Release loop devices left by earlier boxes and by this one
 After=local-fs.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/true
+ExecStart=/usr/local/sbin/release-loops --orphans
 ExecStop=/usr/local/sbin/release-loops
 
 [Install]
